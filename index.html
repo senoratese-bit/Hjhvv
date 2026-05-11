@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0, viewport-fit=cover">
+  <title>Мастерская Kugoo</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      background: #000;
+    }
+    .game-container {
+      width: 100%;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    /* Самокат: верхние 2/3 */
+    .scooter-area {
+      flex: 2;
+      background: url('https://o.uguu.se/RaxpJRMv.png') no-repeat center center;
+      background-size: contain;
+      background-color: #0a0a14;
+      border-bottom: 2px solid #2a3050;
+    }
+    /* Кнопки: нижняя 1/3 */
+    .controls {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 1.2rem;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(20px);
+      padding: 1rem;
+      border-top: 1px solid rgba(255,255,255,0.2);
+    }
+    .ctrl-btn {
+      background: rgba(255,255,255,0.1);
+      border: 2px solid rgba(255,255,255,0.25);
+      color: #fff;
+      padding: 1rem 1.8rem;
+      border-radius: 2.5rem;
+      font-weight: 700;
+      font-size: 1.3rem;
+      cursor: pointer;
+      transition: 0.2s;
+      backdrop-filter: blur(10px);
+      letter-spacing: 0.5px;
+      flex: 1;
+      max-width: 180px;
+      text-align: center;
+    }
+    .ctrl-btn.active {
+      background: #00e5ff;
+      color: #000;
+      border-color: #00e5ff;
+      box-shadow: 0 0 25px #00e5ff;
+    }
+    /* Оверлей (без изменений) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(12px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 200;
+      padding: 1rem;
+    }
+    .overlay.hidden {
+      display: none;
+    }
+    .panel {
+      background: rgba(20, 30, 50, 0.9);
+      border: 1px solid #3a5070;
+      border-radius: 2rem;
+      padding: 2rem;
+      width: 90%;
+      max-width: 500px;
+      max-height: 80vh;
+      overflow-y: auto;
+      backdrop-filter: blur(20px);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+      position: relative;
+    }
+    .close-btn {
+      background: none;
+      border: none;
+      color: #aaa;
+      font-size: 2rem;
+      position: absolute;
+      top: 1rem;
+      right: 1.5rem;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .color-picker-wrap, .part-selector {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin: 1rem 0;
+    }
+    .color-dot {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      cursor: pointer;
+      border: 2px solid rgba(255,255,255,0.3);
+      transition: 0.1s;
+    }
+    .color-dot:active { border-color: #fff; }
+    .part-btn {
+      background: rgba(255,255,255,0.1);
+      border: none;
+      color: #ddd;
+      padding: 0.4rem 1rem;
+      border-radius: 2rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .part-btn.active {
+      background: #ff6d00;
+      color: #fff;
+    }
+    button {
+      background: #ff6d00;
+      border: none;
+      color: white;
+      font-weight: bold;
+      padding: 0.7rem 1.6rem;
+      border-radius: 2.5rem;
+      cursor: pointer;
+      font-size: 1rem;
+      margin: 0.3rem;
+    }
+    .gas-btn {
+      background: #00e5ff;
+      color: #000;
+      font-size: 2rem;
+      font-weight: bold;
+      padding: 1rem 3rem;
+      border-radius: 4rem;
+      box-shadow: 0 0 30px rgba(0,229,255,0.7);
+      width: fit-content;
+      margin: 1rem auto;
+      display: block;
+    }
+    .stats {
+      display: flex;
+      gap: 1.5rem;
+      justify-content: center;
+      margin: 1rem;
+      font-size: 1.2rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <!-- Фон с самокатом (2/3) -->
+    <div class="scooter-area"></div>
+
+    <!-- Кнопки (1/3) -->
+    <div class="controls">
+      <button class="ctrl-btn active" data-action="paint">🎨 Покраска</button>
+      <button class="ctrl-btn" data-action="test">⚡ Стенд</button>
+      <button class="ctrl-btn" data-action="shop">🛒 Магазин</button>
+      <button class="ctrl-btn" data-action="custom">🔧 Кастом</button>
+    </div>
+  </div>
+
+  <!-- Оверлей для настроек -->
+  <div id="overlay" class="overlay hidden">
+    <div class="panel">
+      <button class="close-btn" id="closeOverlayBtn">&times;</button>
+      <div id="dynamicContent"></div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      // Состояние
+      let hasBugel = false;
+      let rearMotorWheel = false;
+      let activeTab = 'paint';
+      let currentSpeed = 0;
+      let gasPressed = false;
+      let testInterval = null;
+
+      const palette = ['#e74c3c','#e67e22','#f1c40f','#2ecc71','#3498db','#9b59b6','#ecf0f1','#2c3e50','#ff6d00'];
+      const activePart = { paint: 'frame' };
+
+      const overlay = document.getElementById('overlay');
+      const dynamicContent = document.getElementById('dynamicContent');
+      const closeOverlayBtn = document.getElementById('closeOverlayBtn');
+      const ctrlBtns = document.querySelectorAll('.ctrl-btn');
+
+      function showOverlay(contentHTML) {
+        dynamicContent.innerHTML = contentHTML;
+        overlay.classList.remove('hidden');
+      }
+
+      function hideOverlay() {
+        overlay.classList.add('hidden');
+        stopTest();
+      }
+
+      closeOverlayBtn.addEventListener('click', hideOverlay);
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) hideOverlay();
+      });
+
+      function stopTest() {
+        if (testInterval) {
+          clearInterval(testInterval);
+          testInterval = null;
+        }
+        gasPressed = false;
+        currentSpeed = 0;
+      }
+
+      ctrlBtns.forEach(btn => {
+        btn.addEventListener('click', function() {
+          ctrlBtns.forEach(b => b.classList.remove('active'));
+          this.classList.add('active');
+          activeTab = this.dataset.action;
+          stopTest();
+          switch(activeTab) {
+            case 'paint': renderPaintPanel(); break;
+            case 'test': renderTestPanel(); break;
+            case 'shop': renderShopPanel(); break;
+            case 'custom': renderCustomPanel(); break;
+          }
+        });
+      });
+
+      function renderPaintPanel() {
+        const parts = [
+          { key: 'frame', label: 'Рама' },
+          { key: 'handlebar', label: 'Руль' },
+          { key: 'deck', label: 'Дека' },
+          { key: 'fender', label: 'Крыло' }
+        ];
+        let html = `<h3 style="text-align:center;">Покраска</h3>`;
+        html += `<div class="part-selector" id="partSelector">`;
+        parts.forEach(p => {
+          html += `<button class="part-btn ${p.key === activePart.paint ? 'active' : ''}" data-part="${p.key}">${p.label}</button>`;
+        });
+        html += `</div><div style="text-align:center; margin-top:1rem;">Цвет:</div><div class="color-picker-wrap">`;
+        palette.forEach(c => {
+          html += `<div class="color-dot" style="background:${c};" data-color="${c}"></div>`;
+        });
+        html += `</div><div style="text-align:center; margin-top:1rem; color:#aaa;">Текущий: <span id="currentPartColor">--</span></div>`;
+        showOverlay(html);
+
+        document.querySelectorAll('.part-btn').forEach(btn => {
+          btn.addEventListener('click', function() {
+            document.querySelectorAll('.part-btn').forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            activePart.paint = this.dataset.part;
+          });
+        });
+        document.querySelectorAll('.color-dot').forEach(dot => {
+          dot.addEventListener('click', function() {
+            const color = this.dataset.color;
+            document.getElementById('currentPartColor').textContent = color;
+            // визуальных изменений на статичной картинке нет
+          });
+        });
+      }
+
+      function renderTestPanel() {
+        stopTest();
+        currentSpeed = 0;
+        let html = `<h3 style="text-align:center;">⚡ Тестовый стенд</h3>`;
+        html += `<div class="stats"><div>🔋 350 Вт</div><div>🏁 Макс 30 км/ч</div></div>`;
+        html += `<div style="text-align:center; font-size:3rem; font-weight:bold; color:#00e5ff;" id="speedDisplay">0</div><div style="text-align:center;">км/ч</div>`;
+        html += `<button id="gasButton" class="gas-btn">ГАЗ</button>`;
+        html += `<p style="text-align:center; color:#aaa;">Удерживай – разгон до 30 км/ч за 1 сек</p>`;
+        showOverlay(html);
+
+        const speedDisplay = document.getElementById('speedDisplay');
+        const gasBtn = document.getElementById('gasButton');
+
+        // шаг для достижения 30 км/ч ровно за 1 секунду (20 тиков по 50 мс)
+        const STEP = 1.5; // 30/20
+
+        testInterval = setInterval(() => {
+          if (gasPressed) {
+            currentSpeed = Math.min(currentSpeed + STEP, 30);
+          } else {
+            currentSpeed = Math.max(currentSpeed - STEP, 0);
+          }
+          if (speedDisplay) speedDisplay.textContent = Math.round(currentSpeed);
+        }, 50);
+
+        const pressStart = (e) => { e.preventDefault(); gasPressed = true; };
+        const pressEnd = (e) => { e.preventDefault(); gasPressed = false; };
+        gasBtn.addEventListener('mousedown', pressStart);
+        gasBtn.addEventListener('mouseup', pressEnd);
+        gasBtn.addEventListener('mouseleave', pressEnd);
+        gasBtn.addEventListener('touchstart', pressStart, {passive: false});
+        gasBtn.addEventListener('touchend', pressEnd);
+      }
+
+      function renderShopPanel() {
+        let html = `<h3 style="text-align:center;">🛒 Магазин</h3>`;
+        html += `<div style="background:rgba(42,58,92,0.8); border-radius:1rem; padding:1rem; margin:1.5rem 0; display:flex; justify-content:space-between; align-items:center;">`;
+        html += `<div><strong>🔩 Бугель</strong><br><span style="color:#aaa;">Штырь сзади деки</span></div>`;
+        html += `<div>${hasBugel ? '<span style="color:#2ecc71;">✓ Установлен</span>' : '<button id="buyBugelBtn">Купить (1500 ₽)</button>'}</div>`;
+        html += `</div>`;
+        showOverlay(html);
+        if (!hasBugel) {
+          document.getElementById('buyBugelBtn')?.addEventListener('click', () => {
+            hasBugel = true;
+            renderShopPanel(); // обновить
+          });
+        }
+      }
+
+      function renderCustomPanel() {
+        let html = `<h3 style="text-align:center;">🔧 Кастом</h3>`;
+        html += `<div style="background:rgba(42,58,92,0.8); border-radius:1rem; padding:1rem; margin:1.5rem 0; display:flex; justify-content:space-between; align-items:center;">`;
+        html += `<div><strong>⚙️ Мотор-колесо назад</strong><br><span style="color:#aaa;">Литой диск</span></div>`;
+        html += `<div>${rearMotorWheel ? '<span style="color:#2ecc71;">✓ Установлено</span>' : '<button id="installMotorBtn">Установить</button>'}</div>`;
+        html += `</div>`;
+        showOverlay(html);
+        if (!rearMotorWheel) {
+          document.getElementById('installMotorBtn')?.addEventListener('click', () => {
+            rearMotorWheel = true;
+            renderCustomPanel();
+          });
+        }
+      }
+
+      // Стартовая вкладка – покраска
+      renderPaintPanel();
+    })();
+  </script>
+</body>
+</html>
